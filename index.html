@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Square Builder – Space Edition (a² + b² = c²)</title>
+<style>
+  :root{
+    --bg1:#050915; --bg2:#0a1030; --panel:#0e1636dd; --muted:#aab6da; --ink:#eaf0ff;
+    --green:#18d26e; --red:#ff6b6b; --cyan:#49d8ff; --grid:#263057;
+    --good:#32e29d; --warn:#ffb3a6;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0; font-family:Inter, ui-sans-serif, system-ui, Segoe UI, Roboto, Arial; color:var(--ink);
+       background:linear-gradient(160deg,var(--bg1),var(--bg2)); overflow-x:hidden}
+  header{position:relative; padding:18px 20px 6px;}
+  .title{font-weight:900; font-size:28px; letter-spacing:.5px}
+  .subtitle{font-size:14px; color:var(--muted)}
+  main{display:grid; grid-template-columns:360px 1fr; gap:16px; padding:10px 16px 30px}
+  @media (max-width: 980px){ main{grid-template-columns:1fr} }
+  .card{background:var(--panel); border:1px solid #22307a; border-radius:16px; box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  .pad{padding:14px}
+  .panelTitle{font-weight:800; letter-spacing:.3px; margin-bottom:6px}
+  .row{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  label{font-size:12px; color:var(--muted)}
+  select, input[type=number], button{background:#0b1333; color:var(--ink); border:1px solid #2a3b73; border-radius:10px; padding:10px 12px; font-size:14px}
+  button{cursor:pointer; font-weight:700}
+  .btn{background:linear-gradient(180deg,#2741c9,#1d2f83); border-color:#3450dd}
+  .btn.ghost{background:#0b1333}
+  .btn.good{background:linear-gradient(180deg,#1e7a54,#15573c); border-color:#29a375}
+  .btn.warn{background:linear-gradient(180deg,#8a2b2b,#5e1c1c); border-color:#b84a4a}
+
+  .legend{display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-bottom:6px}
+  .dot{width:12px; height:12px; border-radius:3px; display:inline-block; margin-right:6px}
+  .dot.g{background:var(--green)} .dot.r{background:var(--red)} .dot.c{background:var(--cyan)}
+
+  .board{position:relative; padding:10px}
+  .spaceWrap{position:relative; aspect-ratio:16/9; width:100%; border-radius:14px; overflow:hidden;}
+  svg{width:100%; height:100%; display:block;}
+
+  .gridCell{fill:#0b1431; stroke:#2a3a6d; stroke-width:1}
+  .g{fill:var(--green)}
+  .r{fill:var(--red)}
+  .frameC{fill:none; stroke:var(--cyan); stroke-width:6}
+  .frameRefA{fill:var(--red); fill-opacity:0.3; stroke:#394a87; stroke-width:4}
+  .frameRefB{fill:var(--green); fill-opacity:0.3; stroke:#394a87; stroke-width:4}
+  .units{font-size:14px; font-weight:800; fill:var(--ink)}
+  .labelText{font-size:20px; font-weight:800; fill:var(--ink)}
+</style>
+</head>
+<body>
+  <header>
+    <div class="title">Square Builder – Space Edition</div>
+    <div class="subtitle">Persegi <b>c²</b> sudah <u>menempel persis di bawah garis hipotenusa</u>. Tugasmu: warnai c² dengan tepat: <span style="color:var(--red)">a² merah</span> + <span style="color:var(--green)">b² hijau</span>.</div>
+  </header>
+
+  <main>
+    <section class="card pad">
+      <div class="panelTitle">Kontrol Misi</div>
+      <div class="legend">
+        <span><span class="dot r"></span>Ubin a² (merah)</span>
+        <span><span class="dot g"></span>Ubin b² (hijau)</span>
+        <span><span class="dot c"></span>Persegi c² (tujuan)</span>
+      </div>
+      <label>Pilih triple</label>
+      <div class="row">
+        <select id="preset">
+          <option value="3,4,5">a=3, b=4, c=5</option>
+          <option value="5,12,13">a=5, b=12, c=13</option>
+          <option value="6,8,10">a=6, b=8, c=10</option>
+          <option value="8,15,17">a=8, b=15, c=17</option>
+        </select>
+        <button class="btn" id="apply">Terapkan</button>
+      </div>
+
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="modeR">Cat merah (a²)</button>
+        <button class="btn" id="modeG">Cat hijau (b²)</button>
+        <button class="btn ghost" id="modeE">Penghapus</button>
+        <button class="btn good" id="verify">Cek Bukti</button>
+        <button class="btn warn" id="reset">Reset</button>
+      </div>
+
+      <div id="status" class="status">Mode: <b>Cat merah</b>. Klik sel pada c².</div>
+
+      <div class="hud">
+        <div class="stat" id="statA">Target a²: <b>0</b> sel — Terwarnai: <b>0</b></div>
+        <div class="stat" id="statB">Target b²: <b>0</b> sel — Terwarnai: <b>0</b></div>
+      </div>
+
+      <div class="stat" id="eqBox" style="margin-top:8px"></div>
+    </section>
+
+    <section class="card board">
+      <div class="spaceWrap">
+        <svg id="svg" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </section>
+  </main>
+
+<script>
+  const $ = (q)=>document.querySelector(q);
+  const svgNS='http://www.w3.org/2000/svg';
+  let A=3,B=4,C=5; let mode='r'; const CELL=26;
+  let grid=[], rects=[];
+
+  function build(){
+    const svg=$('#svg'); svg.innerHTML='';
+    const CX=540, CY=330;
+    const Ax=CX, Ay=CY-A*CELL;
+    const Bx=CX+B*CELL, By=CY;
+
+    drawRefSquare(svg, CX-A*CELL, CY-A*CELL, A, 'a²', 'A');
+    drawRefSquare(svg, CX, CY, B, 'b²', 'B');
+
+    const tri=document.createElementNS(svgNS,'polygon');
+    tri.setAttribute('points',`${CX},${CY} ${CX-A*CELL},${CY} ${CX},${CY+B*CELL}`);
+    tri.setAttribute('fill','#fff'); svg.appendChild(tri);
+
+    const dx=Bx-Ax, dy=By-Ay; const len=Math.hypot(dx,dy);
+    const ux=dx/len, uy=dy/len; const vx=uy, vy=-ux;
+
+    const P0={x:Ax,y:Ay};
+    const P1={x:Bx,y:By};
+    const P2={x:Bx+vx*C*CELL,y:By+vy*C*CELL};
+    const P3={x:Ax+vx*C*CELL,y:Ay+vy*C*CELL};
+
+    const frame=document.createElementNS(svgNS,'path');
+    frame.setAttribute('d',`M ${P0.x} ${P0.y} L ${P1.x} ${P1.y} L ${P2.x} ${P2.y} L ${P3.x} ${P3.y} Z`);
+    frame.setAttribute('class','frameC'); svg.appendChild(frame);
+
+    grid = Array.from({length:C},()=>Array(C).fill(''));
+    rects=[]; for(let r=0;r<C;r++){
+      const row=[]; for(let c=0;c<C;c++){
+        const x = P0.x + (ux*c + vx*r)*CELL;
+        const y = P0.y + (uy*c + vy*r)*CELL;
+        const p=document.createElementNS(svgNS,'path');
+        const d=`M ${x} ${y} L ${x+ux*CELL} ${y+uy*CELL} L ${x+(ux+vx)*CELL} ${y+(uy+vy)*CELL} L ${x+vx*CELL} ${y+vy*CELL} Z`;
+        p.setAttribute('d', d); p.setAttribute('class','gridCell');
+        p.addEventListener('click', ((rr=r,cc=c,el=p)=>()=>paint(rr,cc,el))());
+        svg.appendChild(p); row.push(p);
+      } rects.push(row);
+    }
+
+    updateHUD(); updateEq(); setStatus('Mode: <b>Cat merah</b>. Klik sel pada c².');
+  }
+
+  function drawRefSquare(svg,x0,y0,n,label,type){
+    const ref=document.createElementNS(svgNS,'rect');
+    ref.setAttribute('x',x0); ref.setAttribute('y',y0);
+    ref.setAttribute('width',n*CELL); ref.setAttribute('height',n*CELL);
+    if(type==='A') ref.setAttribute('class','frameRefA');
+    else if(type==='B') ref.setAttribute('class','frameRefB');
+    svg.appendChild(ref);
+    for(let i=1;i<n;i++){
+      const v=document.createElementNS(svgNS,'line'); v.setAttribute('x1',x0+i*CELL); v.setAttribute('y1',y0); v.setAttribute('x2',x0+i*CELL); v.setAttribute('y2',y0+n*CELL); v.setAttribute('stroke','#253361'); v.setAttribute('stroke-width','1'); svg.appendChild(v);
+      const h=document.createElementNS(svgNS,'line'); h.setAttribute('x1',x0); h.setAttribute('y1',y0+i*CELL); h.setAttribute('x2',x0+n*CELL); h.setAttribute('y2',y0+i*CELL); h.setAttribute('stroke','#253361'); h.setAttribute('stroke-width','1'); svg.appendChild(h);
+    }
+    const t=document.createElementNS(svgNS,'text');
+    t.setAttribute('x',x0+(n*CELL)/2);
+    t.setAttribute('y',y0+(n*CELL)/2);
+    t.setAttribute('text-anchor','middle');
+    t.setAttribute('class','labelText');
+    t.textContent=label;
+    svg.appendChild(t);
+  }
+
+  function paint(r,c,cell){
+    const cur=grid[r][c];
+    if (mode==='e'){ if(cur){ cell.classList.remove(cur); grid[r][c]=''; updateHUD(); } return; }
+    if (mode==='r'){
+      if (cur==='r'){ cell.classList.remove('r'); grid[r][c]=''; }
+      else { if (count('r')>=A*A){ pulseWarn(); return; } if (cur==='g') cell.classList.remove('g'); cell.classList.add('r'); grid[r][c]='r'; }
+    } else if (mode==='g'){
+      if (cur==='g'){ cell.classList.remove('g'); grid[r][c]=''; }
+      else { if (count('g')>=B*B){ pulseWarn(); return; } if (cur==='r') cell.classList.remove('r'); cell.classList.add('g'); grid[r][c]='g'; }
+    }
+    updateHUD();
+  }
+
+  function count(kind){ let k=0; for(let i=0;i<C;i++) for(let j=0;j<C;j++) if(grid[i][j]===kind) k++; return k; }
+  function updateHUD(){ const r=count('r'), g=count('g'); $('#statA').innerHTML=`Target a²: <b>${A*A}</b> sel — Terwarnai: <b>${r}</b>`; $('#statB').innerHTML=`Target b²: <b>${B*B}</b> sel — Terwarnai: <b>${g}</b>`; }
+  function setStatus(html){ const s=$('#status'); s.innerHTML=html; s.className='status'; }
+  function bad(html){ const s=$('#status'); s.innerHTML=html; s.className='status bad'; }
+  function updateEq(){ const ok=(A*A+B*B===C*C); $('#eqBox').innerHTML=`Rumus: <b>a² + b² = c²</b> ${ok?'<span class=\"ok\">(sesuai)</span>':'<span class=\"bad\">(tidak sesuai)</span>'}`; }
+  function verify(){ const r=count('r'), g=count('g'); const total=r+g; if (r===A*A && g===B*B && total===C*C){ setStatus('✅ Mantap! Ubin pas: a² + b² = c².'); } else { bad(`❗Belum pas. Terisi ${total}/${C*C} sel.`); pulseWarn(); } }
+  function pulseWarn(){ $('#svg').animate([{filter:'brightness(1)'},{filter:'brightness(1.25)'},{filter:'brightness(1)'}],{duration:420}); }
+  function reset(){ build(); }
+
+  // Wire
+  $('#apply').addEventListener('click', ()=>{ const [a,b,c]=$('#preset').value.split(',').map(Number); A=a;B=b;C=c; build(); });
+  $('#modeR').addEventListener('click', ()=>{mode='r'; setStatus('Mode: <b>Cat merah</b>. Klik sel pada c².');});
+  $('#modeG').addEventListener('click', ()=>{mode='g'; setStatus('Mode: <b>Cat hijau</b>. Klik sel pada c².');});
+  $('#modeE').addEventListener('click', ()=>{mode='e'; setStatus('Mode: <b>Penghapus</b>. Klik sel untuk hapus warna.');});
+  $('#verify').addEventListener('click', verify);
+  $('#reset').addEventListener('click', reset);
+
+  build();
+</script>
+</body>
+</html>
